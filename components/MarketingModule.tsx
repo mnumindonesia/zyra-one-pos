@@ -134,7 +134,7 @@ const CustomerSegmentationView = () => {
                 <div className="p-4 rounded-xl bg-purple-50 border border-purple-100">
                     <h4 className="font-bold text-purple-900 text-sm mb-1">Big Spenders (Sultan)</h4>
                     <p className="text-2xl font-black text-purple-700">120</p>
-                    <p className="text-xs text-purple-600 mt-2">Belanja > Rp 10jt / bulan. Target untuk koleksi eksklusif.</p>
+                    <p className="text-xs text-purple-600 mt-2">Belanja &gt; Rp 10jt / bulan. Target untuk koleksi eksklusif.</p>
                 </div>
                 <div className="p-4 rounded-xl bg-blue-50 border border-blue-100">
                     <h4 className="font-bold text-blue-900 text-sm mb-1">Loyal Regulars</h4>
@@ -144,7 +144,7 @@ const CustomerSegmentationView = () => {
                 <div className="p-4 rounded-xl bg-orange-50 border border-orange-100">
                     <h4 className="font-bold text-orange-900 text-sm mb-1">At Risk (Churn)</h4>
                     <p className="text-2xl font-black text-orange-700">340</p>
-                    <p className="text-xs text-orange-600 mt-2">Tidak belanja > 3 bulan. Target untuk promo 'We Miss You'.</p>
+                    <p className="text-xs text-orange-600 mt-2">Tidak belanja &gt; 3 bulan. Target untuk promo 'We Miss You'.</p>
                 </div>
             </div>
         </div>

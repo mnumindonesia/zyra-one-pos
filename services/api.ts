@@ -42,7 +42,6 @@ const withTimeout = <T>(promise: Promise<T>, ms: number = 2500, fallback: T): Pr
 
 export const API = {
     // --- AUTHENTICATION (API READY) ---
-    // In the future, replace the logic inside this function with an axios call to your Laravel API
     login: async (email: string, password: string): Promise<{ role: 'saas_owner' | 'tenant_admin' | 'staff', tenant?: Tenant, user?: User }> => {
         // Simulate API latency
         await new Promise(resolve => setTimeout(resolve, 800));
@@ -81,7 +80,6 @@ export const API = {
 
     // --- TENANTS (API READY) ---
     getTenants: async (): Promise<Tenant[]> => {
-        // Future: return axios.get('/api/tenants');
         return MOCK_TENANTS;
     },
 
@@ -90,36 +88,41 @@ export const API = {
         if (!isFirebaseReady) return false;
         
         try {
-            const productsSnap = await getDocs(collection(db, COLL.PRODUCTS));
-            if (productsSnap.empty) {
-                console.log("Seeding Database...");
-                const batch = writeBatch(db);
-                
-                MOCK_PRODUCTS.forEach(p => {
-                    const ref = doc(db, COLL.PRODUCTS, p.id);
-                    batch.set(ref, p);
-                });
-                MOCK_CUSTOMERS.forEach(c => {
-                    const ref = doc(db, COLL.CUSTOMERS, c.id);
-                    batch.set(ref, c);
-                });
-                MOCK_WAREHOUSES.forEach(w => {
-                    const ref = doc(db, COLL.WAREHOUSES, w.id);
-                    batch.set(ref, w);
-                });
-                // Seed some initial sales
-                MOCK_SALES.forEach(s => {
-                    const ref = doc(db, COLL.SALES, s.id);
-                    batch.set(ref, s);
-                });
+            // Wrap getDocs in timeout to prevent hanging on initial load if backend is unreachable
+            const productsSnap = await withTimeout(
+                getDocs(collection(db, COLL.PRODUCTS)), 
+                2000, 
+                null
+            );
 
-                await batch.commit();
-                console.log("Database Seeded Successfully!");
-                return true;
-            }
-            return false;
+            // If null (timeout) or not empty, skip seeding
+            if (!productsSnap || !productsSnap.empty) return false;
+
+            console.log("Seeding Database...");
+            const batch = writeBatch(db);
+            
+            MOCK_PRODUCTS.forEach(p => {
+                const ref = doc(db, COLL.PRODUCTS, p.id);
+                batch.set(ref, p);
+            });
+            MOCK_CUSTOMERS.forEach(c => {
+                const ref = doc(db, COLL.CUSTOMERS, c.id);
+                batch.set(ref, c);
+            });
+            MOCK_WAREHOUSES.forEach(w => {
+                const ref = doc(db, COLL.WAREHOUSES, w.id);
+                batch.set(ref, w);
+            });
+            MOCK_SALES.forEach(s => {
+                const ref = doc(db, COLL.SALES, s.id);
+                batch.set(ref, s);
+            });
+
+            await batch.commit();
+            console.log("Database Seeded Successfully!");
+            return true;
         } catch (error) {
-            console.warn("Seeding skipped or failed.");
+            console.warn("Seeding skipped or failed (Network/Auth Error).");
             return false;
         }
     },
@@ -138,25 +141,38 @@ export const API = {
         return withTimeout(fetchPromise(), 3000, MOCK_PRODUCTS);
     },
 
-    // Real-time listener for products with SAFETY FALLBACK
     subscribeProducts: (callback: (data: Product[]) => void) => {
         if (!isFirebaseReady) {
             callback(MOCK_PRODUCTS);
             return () => {};
         }
 
+        let hasResponded = false;
+        const safetyTimer = setTimeout(() => {
+            if (!hasResponded) {
+                console.warn("Product sync timed out. Falling back to mocks.");
+                callback(MOCK_PRODUCTS);
+            }
+        }, 2500);
+
         try {
             return onSnapshot(collection(db, COLL.PRODUCTS), 
                 (snapshot) => {
+                    hasResponded = true;
+                    clearTimeout(safetyTimer);
                     const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
                     callback(data.length > 0 ? data : MOCK_PRODUCTS);
                 }, 
                 (error) => {
-                    console.warn("Real-time Sync Error (Using Mock):", error);
+                    hasResponded = true;
+                    clearTimeout(safetyTimer);
+                    console.warn("Product Sync Error (Using Mock):", error);
                     callback(MOCK_PRODUCTS);
                 }
             );
         } catch (e) {
+            hasResponded = true;
+            clearTimeout(safetyTimer);
             console.warn("Firebase Init Failed (Using Mock):", e);
             callback(MOCK_PRODUCTS);
             return () => {}; 
@@ -177,8 +193,6 @@ export const API = {
         if (!isFirebaseReady) return MOCK_SALES;
 
         const fetchPromise = async () => {
-            // REMOVED 'orderBy time' to prevent Index Error. 
-            // Only primary sort 'date' is kept.
             const q = query(collection(db, COLL.SALES), orderBy('date', 'desc'));
             const snapshot = await getDocs(q);
             if (snapshot.empty) return MOCK_SALES;
@@ -188,30 +202,39 @@ export const API = {
         return withTimeout(fetchPromise(), 3000, MOCK_SALES);
     },
 
-    // Real-time listener for sales (For Dashboard)
     subscribeSales: (callback: (data: SaleRecord[]) => void) => {
         if (!isFirebaseReady) {
             callback(MOCK_SALES);
             return () => {};
         }
 
+        let hasResponded = false;
+        const safetyTimer = setTimeout(() => {
+            if (!hasResponded) {
+                console.warn("Sales sync timed out. Falling back to mocks.");
+                callback(MOCK_SALES);
+            }
+        }, 2500);
+
         try {
-            // REMOVED 'orderBy time' to prevent Index Error. 
-            // Firestore creates single-field indexes automatically, but composite indexes (date+time) must be created manually.
-            // By removing 'time', it works out-of-the-box.
             const q = query(collection(db, COLL.SALES), orderBy('date', 'desc'));
             return onSnapshot(q, 
                 (snapshot) => {
+                    hasResponded = true;
+                    clearTimeout(safetyTimer);
                     const data = snapshot.docs.map(doc => doc.data() as SaleRecord);
                     callback(data.length > 0 ? data : MOCK_SALES);
                 },
                 (error) => {
+                    hasResponded = true;
+                    clearTimeout(safetyTimer);
                     console.warn("Sales Sync Error (Using Mock):", error);
-                    // Even if error occurs, we fallback to mock data to keep app running
                     callback(MOCK_SALES);
                 }
             );
         } catch (e) {
+            hasResponded = true;
+            clearTimeout(safetyTimer);
             callback(MOCK_SALES);
             return () => {};
         }
@@ -219,15 +242,11 @@ export const API = {
 
     createSale: async (sale: SaleRecord) => {
         if (!isFirebaseReady) return sale;
-        
         try {
             const batch = writeBatch(db);
-
-            // 1. Save Sale
             const saleRef = doc(db, COLL.SALES, sale.id);
             batch.set(saleRef, sale);
 
-            // 2. Update Inventory (Atomic)
             for (const item of sale.products) {
                 const q = query(collection(db, COLL.PRODUCTS), where("name", "==", item.name));
                 const pSnap = await getDocs(q);
@@ -238,13 +257,12 @@ export const API = {
                     batch.update(pDoc.ref, { stock: Math.max(0, currentStock - item.qty) });
                 }
             }
-
             await batch.commit();
             return sale;
         } catch { return sale; }
     },
 
-    // --- PENDING ORDERS (Real-time Sync between SPG & Cashier) ---
+    // --- PENDING ORDERS ---
     getPendingOrders: async (): Promise<any[]> => {
         if (!isFirebaseReady) return [];
         return withTimeout(
@@ -256,11 +274,24 @@ export const API = {
 
     subscribePendingOrders: (callback: (data: any[]) => void) => {
         if (!isFirebaseReady) return () => {};
+        
+        let hasResponded = false;
+        const safetyTimer = setTimeout(() => {
+            if (!hasResponded) {
+                console.warn("Pending Orders sync timed out. Returning empty.");
+                callback([]);
+            }
+        }, 2000);
+
         try {
             return onSnapshot(collection(db, COLL.PENDING_ORDERS), (snapshot) => {
+                hasResponded = true;
+                clearTimeout(safetyTimer);
                 const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                 callback(data);
             }, (error) => {
+                hasResponded = true;
+                clearTimeout(safetyTimer);
                 console.warn("Pending Orders Sync Error:", error);
                 callback([]);
             });

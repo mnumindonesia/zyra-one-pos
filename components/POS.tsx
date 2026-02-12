@@ -476,7 +476,7 @@ export const POS: React.FC<POSProps> = ({ onAddSale, currentWarehouseId, current
                       <h4 className="font-bold text-gray-900 text-sm line-clamp-2 leading-snug cursor-pointer">{product.name}</h4>
                     </div>
                     <div className="flex justify-between items-center mt-3">
-                      <span className="font-bold text-blue-600 text-base">Rp {product.price.toLocaleString()}</p>
+                      <span className="font-bold text-blue-600 text-base">Rp {product.price.toLocaleString()}</span>
                       <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer ${isOutOfStock ? 'bg-gray-100 text-gray-400' : 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white'}`}>
                         {isOutOfStock ? <X size={14}/> : <Plus size={16} />}
                       </div>

@@ -296,7 +296,7 @@ export const InventoryAnalytics = () => {
                             <span className="bg-blue-200 text-blue-800 text-[10px] px-2 py-1 rounded-full font-bold">1 Item</span>
                         </div>
                         <p className="text-xs text-blue-700 mb-6 leading-relaxed">
-                            Barang ini tidak bergerak > 90 hari. Pertimbangkan untuk membuat promo diskon atau bundle.
+                            Barang ini tidak bergerak &gt; 90 hari. Pertimbangkan untuk membuat promo diskon atau bundle.
                         </p>
 
                         <div className="space-y-3">
